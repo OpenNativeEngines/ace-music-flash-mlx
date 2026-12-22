@@ -32,8 +32,8 @@ const REFINED: std::ops::Range<usize> = 18..24;
 const REFINER_ROWS: i32 = 16;
 /// Every fifth 25 Hz frame carries a position mark.
 const MARK_INTERVAL: i32 = 5;
-const CAPTION_LIMIT: usize = 512;
-const LYRICS_LIMIT: usize = 2048;
+pub const CAPTION_LIMIT: usize = 512;
+pub const LYRICS_LIMIT: usize = 2048;
 
 /// Adaptive projected guidance, with the settings of the published `config.json`.
 mod guidance {

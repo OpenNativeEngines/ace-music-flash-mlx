@@ -30,7 +30,7 @@ const SCORE_END: &str = "</abc>";
 const STUCK_RECOVERIES: u64 = 3;
 /// Tokens a round proposes: measured by the publisher for one song at a time.
 const TEXT_DRAFT: usize = 7;
-const MUSIC_DRAFT: usize = 4;
+pub(crate) const MUSIC_DRAFT: usize = 4;
 const MAX_SEMITONES: i32 = 12;
 const MAX_OCTAVES: i32 = 2;
 

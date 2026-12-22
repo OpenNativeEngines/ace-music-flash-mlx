@@ -7,6 +7,7 @@ mod condition;
 mod events;
 mod guard;
 mod model;
+mod one;
 mod plan;
 mod plugin;
 #[cfg(test)]
@@ -143,7 +144,7 @@ impl Stopwatch {
 struct Arguments {
     /// Folder of the official model files.
     models: PathBuf,
-    /// Precision of the language model and the text encoders: 4 or 8.
+    /// Precision of the language model, drafter and text encoders: 4 or 8.
     bits: i32,
     request: PathBuf,
     out: PathBuf,
@@ -225,6 +226,7 @@ impl Listener for Console {
 fn run(arguments: &Arguments) -> Result<()> {
     let request: Request = serde_json::from_slice(&std::fs::read(&arguments.request)?)?;
     let request = request.prepared()?;
+    mlx_rs::memory::set_cache_limit(CACHE_LIMIT)?;
     let song = &request.song;
     let composer = Composer::open(
         &arguments.language_model(),
@@ -310,6 +312,9 @@ pub fn cli(values: impl Iterator<Item = String>) -> i32 {
         println!("{PROTOCOL}");
         return 0;
     }
+    if let Some(operation) = values.next_if(|s| !s.starts_with('-') && s != "serve") {
+        return one::cli(&operation, values);
+    }
     match command(values) {
         Ok(()) => 0,
         Err(error) => {
@@ -321,9 +326,12 @@ pub fn cli(values: impl Iterator<Item = String>) -> i32 {
 
 /// Serve songs, or write the one song of the command line.
 fn command(mut values: Peekable<impl Iterator<Item = String>>) -> Result<()> {
-    mlx_rs::memory::set_cache_limit(CACHE_LIMIT)?;
     match values.next_if(|value| value == "serve") {
-        Some(_) => serve::run(&serve::Arguments::parse(values)?),
+        Some(_) => {
+            let arguments = serve::Arguments::parse(values)?;
+            mlx_rs::memory::set_cache_limit(CACHE_LIMIT)?;
+            serve::run(&arguments)
+        }
         None => run(&Arguments::parse(values)?),
     }
 }

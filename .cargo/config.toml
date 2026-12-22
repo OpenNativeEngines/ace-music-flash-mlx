@@ -3,4 +3,4 @@
 MLX_RS_METAL_PATH = { value = "target/metal", relative = true }
 MACOSX_DEPLOYMENT_TARGET = "14.0"
 # MLX itself comes from the pinned source, see mlx/toolchain.cmake.
-CMAKE_TOOLCHAIN_FILE = { value = "mlx/toolchain.cmake", relative = true }
+CMAKE_TOOLCHAIN_FILE = { value = "mlx/toolchain.cmake", relative = true, force = true }
