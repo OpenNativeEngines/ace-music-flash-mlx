@@ -9,6 +9,7 @@ plug-in ABI remain available.
 
 Use an Apple Silicon Mac with macOS 14 or newer, native stable Rust and Cargo,
 Git, CMake 3.25+, `patch` and Xcode with the macOS SDK and Metal toolchain.
+If the Metal tools are missing, run `xcodebuild -downloadComponent MetalToolchain`.
 Run from the repository root so Cargo reads [.cargo/config.toml](.cargo/config.toml).
 
 ```sh
@@ -28,10 +29,23 @@ for mlx-c 0.7.0. No desktop checkout, preparation script or weights are needed.
 Keep the generated `target/metal/mlx.metallib` available for Metal.
 `cargo build --locked --lib` builds the Rust library and `libflash_mlx.dylib`.
 
-Run the model-free ONE tests without GPU execution with
-`cargo test --locked --test cli` and `cargo test --locked --lib one::`.
-The full suite also uses Metal. Ignored reference tests require local weights
-and recorded fixtures.
+## Native checks
+
+[CI](.github/workflows/native.yml) builds on macOS ARM64, compiles Metal
+kernels, checks the desktop protocol and validates the piano request above.
+Run the same Rust checks locally with stable Rust, rustfmt and Clippy.
+
+```sh
+cargo fmt --check
+cargo build --locked --lib --bin flash-mlx
+cargo clippy --locked --all-targets -- -D warnings
+bash ci/test-cpu.sh
+```
+
+The [test script](ci/test-cpu.sh) runs the library and CLI tests without
+model weights or GPU execution. It skips 13 Metal tests by exact name.
+`cargo test --locked` still runs them. The six ignored reference tests
+require local weights and recorded fixtures.
 
 ## Desktop integration
 
