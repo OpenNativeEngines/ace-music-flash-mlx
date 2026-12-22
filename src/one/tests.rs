@@ -117,6 +117,8 @@ fn formatted_conditions_use_their_own_tokenizer_and_never_truncate() {
 
 #[test]
 fn the_report_matches_the_wav_and_a_late_writer_keeps_its_file() {
+    use std::os::unix::fs::PermissionsExt;
+
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("test.wav");
     let prepare = || Output::prepare(path.to_str().unwrap()).unwrap();
@@ -140,6 +142,11 @@ fn the_report_matches_the_wav_and_a_late_writer_keeps_its_file() {
     assert!(early.write(&vec![0.1; 3840], 1).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), wav);
     assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+    let control = std::fs::File::create(dir.path().join("control")).unwrap();
+    assert_eq!(
+        path.metadata().unwrap().permissions().mode(),
+        control.metadata().unwrap().permissions().mode()
+    );
 }
 
 #[test]

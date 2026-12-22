@@ -69,6 +69,11 @@ The language prompt and music together must fit 24,576 tokens. No rounding,
 truncation or automatic planning is applied. MLX writes stereo 48 kHz WAV
 with signed 24-bit PCM (`s24le`). The pinned Vulkan build uses `f32le`.
 
+The engine stages the WAV in the output directory and publishes it without
+overwriting existing files. On volumes without exclusive rename or hard
+links, it creates the destination exclusively and copies the WAV. The file
+can be visible during this copy. Wait for a successful report before reading it.
+
 Failures include `available: false` and an `error` with `code`, `field`, `message`
 and `hint`. Exit 2 covers syntax, opt-in and unsupported choices, 3 the
 device, 4 missing or invalid models, 5 output and 6 inference.
