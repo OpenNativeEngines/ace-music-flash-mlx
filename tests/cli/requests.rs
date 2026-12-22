@@ -15,6 +15,7 @@ fn the_shared_piano_request_can_be_checked_without_a_model_or_device() {
 fn text_defaults_and_the_entire_frame_range_are_valid_without_hardware() {
     for data in [
         r#"{"caption":"Piano"}"#,
+        r#"{"caption":"Piano","seed":-0}"#,
         r#"{"caption":"Piano","duration_seconds":0.04,"steps":1,"seed":0}"#,
         r#"{"caption":"Piano","mode":"text","duration_seconds":30.72,"sampler":"ab3","steps":64,"bpm":300,"timesignature":16,"seed":4294967295}"#,
         r#"{"caption":"Piano","lyrics":"One\r\nTwo","language":"no","sampler":"euler"}"#,
@@ -40,7 +41,7 @@ fn check_and_generation_reject_invalid_durations_and_seeds_before_local_checks()
                 "\"10\"",
             ],
         ),
-        ("seed", &["-1", "4294967296", "1.0", "1e0", "null"]),
+        ("seed", &["-1", "4294967296", "-0.0", "1.0", "1e0", "null"]),
     ] {
         for value in values {
             let file = request(&format!(r#"{{"caption":"Piano","{field}":{value}}}"#));

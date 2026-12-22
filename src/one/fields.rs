@@ -3,7 +3,7 @@
 use super::error::{Code, Result};
 use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 use serde_json::value::RawValue;
-use std::{collections::BTreeMap, fmt};
+use std::{collections::BTreeMap, fmt, ops::RangeInclusive};
 
 pub(super) struct Fields<'a>(BTreeMap<String, &'a RawValue>);
 
@@ -74,16 +74,31 @@ impl<'a> Fields<'a> {
         Ok(value.replace("\r\n", "\n").replace('\r', "\n"))
     }
 
-    pub fn integer(&mut self, field: &str, default: u32, max: u32) -> Result<u32> {
-        let value = self.take(field)?.unwrap_or(default);
-        if !(1..=max).contains(&value) {
-            return Err(Code::InvalidRequest.error(
-                field,
-                format!("{field} must be an integer from 1 to {max}."),
-                "Choose a value within the supported range.",
-            ));
-        }
-        Ok(value)
+    /// Read the JSON integer spelling directly so -0 stays an integer and -0.0 does not.
+    pub fn integer(
+        &mut self,
+        field: &str,
+        default: u32,
+        range: RangeInclusive<u32>,
+    ) -> Result<u32> {
+        let Some(raw) = self.raw(field) else {
+            return Ok(default);
+        };
+        raw.parse::<i64>()
+            .ok()
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|n| range.contains(n))
+            .ok_or_else(|| {
+                Code::InvalidRequest.error(
+                    field,
+                    format!(
+                        "{field} must be an integer from {} to {}.",
+                        range.start(),
+                        range.end()
+                    ),
+                    "Use an integer without a decimal point or exponent.",
+                )
+            })
     }
 
     pub fn finish(self) -> Result<()> {
