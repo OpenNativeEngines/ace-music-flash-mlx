@@ -1,7 +1,7 @@
 use super::{request, ATTRIBUTION, DEVICE, ENCODING, REVISION};
 use crate::{
     audio,
-    model::{dit, language},
+    model::{dit, language, precision::DitPrecision},
     plan, timeline,
 };
 use serde_json::{json, Value};
@@ -17,7 +17,7 @@ pub(super) fn describe() -> Value {
                 "language_model": {"lm-mlx-4bit": "4-bit", "lm-mlx-8bit": "8-bit"},
                 "drafter": {"same_as": "language_model"},
                 "text_encoders": {"same_as": "language_model"},
-                "dit": {"name": "DiT precision", "fixed": "BF16"},
+                "dit": {"stored": "BF16", "option": "dit_precision"},
                 "decoder": {"convolutions": "FP16", "inverse_stft": "FP32"}
             }
         },
@@ -44,7 +44,17 @@ pub(super) fn describe() -> Value {
                 "max_request_bytes": request::MAX_FILE_BYTES, "max_steps": request::MAX_STEPS,
                 "min_seed": 0, "max_seed": u32::MAX
             },
-            "options": {},
+            "options": {
+                "dit_precision": {
+                    "name": "DiT precision", "status": "draft",
+                    "values": [DitPrecision::Bf16, DitPrecision::Bits8, DitPrecision::Bits4],
+                    "default": DitPrecision::default()
+                },
+                "low_vram": {
+                    "name": "Low VRAM", "status": "draft",
+                    "values": [false, true], "default": false
+                }
+            },
             "output": {
                 "format": "wav", "encoding": ENCODING,
                 "sample_rate_hz": audio::RATE, "channels": audio::CHANNELS

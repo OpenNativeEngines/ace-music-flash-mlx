@@ -1,7 +1,7 @@
 # ONE CLI · Draft
 
-This engine follows the [ONE CLI](https://github.com/OpenNativeEngines/spec/blob/f4a3382dc6d16ee4c33e6740a0d4ce9dafcc3cfc/docs/cli.md)
-and [text request](https://github.com/OpenNativeEngines/spec/blob/f4a3382dc6d16ee4c33e6740a0d4ce9dafcc3cfc/docs/generate-audio.md)
+This engine follows the [ONE CLI](https://github.com/OpenNativeEngines/spec/blob/edfc58e96f7b281e605899f907067148c6bd28d2/docs/cli.md)
+and [text request](https://github.com/OpenNativeEngines/spec/blob/edfc58e96f7b281e605899f907067148c6bd28d2/docs/generate-audio.md)
 drafts. Each command writes one JSON object to stdout. Use the exit status
 and JSON fields together.
 
@@ -40,11 +40,39 @@ model=/absolute/path/to/checkpoint
   guarantee enough memory for inference. Generation repeats these checks.
 
 The model variant sets the language model, drafter and both text encoders
-together to **4-bit** or **8-bit**. **DiT precision** is fixed at **BF16**.
-The decoder uses FP16 convolutions and an FP32 inverse STFT. **Low VRAM** is
-a separate memory option unavailable here. Omit `language_model_quantization`,
-`dit_precision` and `low_vram`. Even explicit defaults are rejected.
-Replay, latent export, progress and cancellation are outside this draft.
+together to **4-bit** or **8-bit**. The decoder uses FP16 convolutions and an
+FP32 inverse STFT. Omit `language_model_quantization`. The engine rejects it
+because these parts cannot be selected separately. Replay, latent export,
+progress and cancellation are outside this draft.
+
+## DiT precision and Low VRAM
+
+Both are optional request fields and independent of each other.
+
+| Field | Name | Values | Default |
+| --- | --- | --- | --- |
+| `dit_precision` | DiT precision | `"BF16"`, `"8-bit"`, `"4-bit"` | `"BF16"` |
+| `low_vram` | Low VRAM | `false`, `true` | `false` |
+
+- **DiT precision** is separate from the model variant and from `--bits`.
+  The checkpoint stores BF16. For 8-bit and 4-bit, the engine quantizes the
+  bias-free matrices of the 24 DiT layers while loading. The same seed gives
+  different audio with each precision.
+- **Low VRAM** releases the DiT before the decoder loads. It does not change
+  the audio. Every generation already releases the language model and drafter
+  before rendering, with or without this option.
+
+Measured once per row on an M5 Pro with 64 GB, using the piano example and
+the 8-bit model variant. Memory is the peak footprint of the process.
+
+| DiT precision | Low VRAM off | Low VRAM on |
+| --- | --- | --- |
+| BF16 | 7.07 GB | 6.27 GB |
+| 8-bit | 6.27 GB | Not measured |
+| 4-bit | 6.27 GB | 6.27 GB |
+
+At 6.27 GB, loading the language model and drafter sets the peak. With 4-bit
+DiT precision, Low VRAM therefore did not lower it further.
 
 ## Text input and WAV
 
@@ -86,4 +114,6 @@ The separate desktop interface keeps `serve` and the one-shot form
 `flash-mlx --models DIR --bits 4 --request song.json --out song.wav --report report.json`.
 It uses the original planning protocol, `duration`, a string meter and a
 required 64-bit seed. Its `--bits` selects 4 or 8 for the coupled components
-above. Send ONE requests only to the draft commands.
+above. Both forms accept `--dit-precision BF16|8-bit|4-bit`. Only `serve`
+accepts `--low-vram true|false`, because it otherwise keeps all models loaded
+between songs. Send ONE requests only to the draft commands.

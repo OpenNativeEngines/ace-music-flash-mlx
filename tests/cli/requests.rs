@@ -112,33 +112,66 @@ fn malformed_text_and_legacy_sampler_aliases_are_never_repaired() {
 }
 
 #[test]
-fn unsupported_choices_are_distinct_from_malformed_values_even_for_explicit_defaults() {
-    for (field, value, code) in [
-        ("mode", json!("replay"), "unsupported_option"),
-        ("dit_precision", json!("4-bit"), "unsupported_option"),
-        ("dit_precision", json!("BF16"), "unsupported_option"),
-        ("dit_precision", json!("INT4"), "invalid_request"),
-        ("low_vram", json!(false), "unsupported_option"),
-        ("low_vram", json!(true), "unsupported_option"),
-        ("low_vram", json!(1), "invalid_request"),
-        ("language_model_quantization", json!(4), "invalid_request"),
+fn every_declared_choice_passes_the_static_check() {
+    let description = report(&["describe"], 0);
+    let options = &description["operations"]["generate_audio"]["options"];
+    for (field, option) in options.as_object().unwrap() {
+        for value in option["values"].as_array().unwrap() {
+            let mut input = json!({"caption": "Piano"});
+            input[field] = value.clone();
+            let file = request(&input.to_string());
+            let path = file.path().to_str().unwrap();
+            let response = report(&["check", "--request", path], 0);
+            assert_eq!(response["request_check"], "static");
+            failure(
+                &generation("missing", path, "out.wav"),
+                4,
+                "model_missing",
+                "--model",
+            );
+        }
+    }
+}
+
+#[test]
+fn unsupported_choices_are_distinct_from_malformed_values() {
+    for (field, code, values) in [
+        ("mode", "unsupported_option", vec![json!("replay")]),
         (
-            "language_model_quantization",
-            json!("4-bit"),
-            "unsupported_option",
+            "dit_precision",
+            "invalid_request",
+            vec![
+                json!("INT4"),
+                json!("bf16"),
+                json!(4),
+                json!(null),
+                json!({"BF16": null}),
+            ],
+        ),
+        (
+            "low_vram",
+            "invalid_request",
+            vec![json!(1), json!("true"), json!(null)],
         ),
         (
             "language_model_quantization",
-            json!("8-bit"),
+            "invalid_request",
+            vec![json!(4), json!("BF16")],
+        ),
+        (
+            "language_model_quantization",
             "unsupported_option",
+            vec![json!("4-bit"), json!("8-bit")],
         ),
     ] {
-        let mut input = json!({"caption": "Piano"});
-        input[field] = value;
-        let file = request(&input.to_string());
-        let path = file.path().to_str().unwrap();
-        failure(&["check", "--request", path], 2, code, field);
-        failure(&generation("missing", path, "out.wav"), 2, code, field);
+        for value in values {
+            let mut input = json!({"caption": "Piano"});
+            input[field] = value;
+            let file = request(&input.to_string());
+            let path = file.path().to_str().unwrap();
+            failure(&["check", "--request", path], 2, code, field);
+            failure(&generation("missing", path, "out.wav"), 2, code, field);
+        }
     }
 }
 

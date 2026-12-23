@@ -3,10 +3,10 @@
 use super::{checkpoint::Checkpoint, inputs::Inputs, request::TextRequest};
 use crate::{
     model::{
-        dit::{Condition, Sampler},
+        decoder::Decoder,
+        dit::{Condition, Dit, Sampler, Stretch},
         drafter::Drafter,
         language::LanguageModel,
-        precision::DitPrecision,
     },
     render::{Renderer, Sink, Take},
     rounds::{Call, Scope, Speculator, Stage},
@@ -83,13 +83,30 @@ pub(super) fn generate(
         sampler: &request.sampler(),
         redo: crate::default_redo(),
     };
+    if request.low_vram {
+        return render_in_turn(model, request, &take);
+    }
     let mut output = Samples(Vec::new());
-    Renderer::open(model.root, DitPrecision::default())?.whole(
+    Renderer::open(model.root, request.dit_precision)?.whole(
         &take,
         &mut Timeline::default(),
         &mut output,
     )?;
     Ok(output.0)
+}
+
+/// The language model is always released before rendering. Low VRAM also releases the DiT before
+/// the decoder loads. The computation is the same as in `Renderer::whole`.
+fn render_in_turn(model: &Checkpoint, request: &TextRequest, take: &Take) -> Result<Vec<f32>> {
+    let latent = Dit::open(&model.root.join("dit"), request.dit_precision)?.generate(
+        take.music,
+        take.condition,
+        take.sampler,
+        Stretch::Whole,
+        |_| Ok(()),
+    )?;
+    memory::clear_cache()?;
+    Decoder::open(&model.root.join("decoder"))?.decode(&latent, 0, || Ok(()))
 }
 
 /// Keep stdout reserved for the single ONE result.

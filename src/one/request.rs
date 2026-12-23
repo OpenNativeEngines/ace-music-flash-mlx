@@ -1,6 +1,6 @@
 use super::error::{Code, Failure, Result};
 use super::fields::Fields;
-use crate::solver::Method;
+use crate::{model::precision::DitPrecision, solver::Method};
 use std::{fs::File, io::Read, path::Path};
 
 pub(super) const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
@@ -19,6 +19,9 @@ pub(super) struct TextRequest {
     pub seed: u32,
     pub steps: u32,
     pub sampler: Method,
+    pub dit_precision: DitPrecision,
+    /// Hold only the model parts that are computing.
+    pub low_vram: bool,
 }
 
 impl TextRequest {
@@ -89,6 +92,8 @@ impl TextRequest {
                     ))
                 }
             },
+            dit_precision: dit_precision(&mut fields)?,
+            low_vram: fields.take("low_vram")?.unwrap_or(false),
         };
         request.validate_text()?;
         check_options(fields)?;
@@ -128,17 +133,22 @@ impl TextRequest {
     }
 }
 
-/// A fixed setting cannot be selected, even by sending its current value.
-fn check_options(mut fields: Fields<'_>) -> Result<()> {
-    let dit = fields.take::<String>("dit_precision")?;
-    if !matches!(dit.as_deref(), None | Some("BF16" | "8-bit" | "4-bit")) {
-        return Err(Code::InvalidRequest.error(
+/// Read a string first. The enum alone would also accept an object such as `{"BF16":null}`.
+fn dit_precision(fields: &mut Fields<'_>) -> Result<DitPrecision> {
+    let Some(name) = fields.take::<String>("dit_precision")? else {
+        return Ok(DitPrecision::default());
+    };
+    name.parse().map_err(|error: anyhow::Error| {
+        Code::InvalidRequest.error(
             "dit_precision",
-            "Unknown DiT precision.",
-            "Choose BF16, 8-bit or 4-bit on an engine offering DiT precision.",
-        ));
-    }
-    let low_vram = fields.take::<bool>("low_vram")?;
+            error.to_string(),
+            "Choose BF16, 8-bit or 4-bit.",
+        )
+    })
+}
+
+/// A setting without a choice cannot be selected, even by sending its current value.
+fn check_options(mut fields: Fields<'_>) -> Result<()> {
     let language = fields.take::<String>("language_model_quantization")?;
     if !matches!(language.as_deref(), None | Some("8-bit" | "4-bit")) {
         return Err(Code::InvalidRequest.error(
@@ -148,20 +158,6 @@ fn check_options(mut fields: Fields<'_>) -> Result<()> {
         ));
     }
     fields.finish()?;
-    if dit.is_some() {
-        return Err(Code::UnsupportedOption.error(
-            "dit_precision",
-            "DiT precision is fixed at BF16.",
-            "Omit dit_precision or select an engine that offers it.",
-        ));
-    }
-    if low_vram.is_some() {
-        return Err(Code::UnsupportedOption.error(
-            "low_vram",
-            "Low VRAM is unavailable.",
-            "Omit low_vram or select an engine that offers it.",
-        ));
-    }
     if language.is_some() {
         return Err(Code::UnsupportedOption.error(
             "language_model_quantization",

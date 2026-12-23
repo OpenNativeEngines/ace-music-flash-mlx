@@ -28,6 +28,11 @@ fn failures_follow_the_order_of_the_shared_draft() {
             "invalid_request",
             "other",
         ),
+        (
+            r#"{"caption":"Piano","dit_precision":"4-bit","language_model_quantization":"4-bit"}"#,
+            "unsupported_option",
+            "language_model_quantization",
+        ),
     ] {
         let file = request(data);
         let path = file.path().to_str().unwrap();

@@ -50,5 +50,5 @@ run_tests() {
     }'
 }
 
-run_tests 72 --lib -- --exact "${skip[@]}" --test-threads=2
-run_tests 14 --test cli -- --test-threads=2
+run_tests 73 --lib -- --exact "${skip[@]}" --test-threads=2
+run_tests 15 --test cli -- --test-threads=2

@@ -2,7 +2,10 @@ use super::{
     checkpoint::Checkpoint, describe::describe, error::Code, inputs::Inputs, output::Output,
     request::TextRequest,
 };
-use crate::{model::decoder::SAMPLES_PER_FRAME, solver::Method};
+use crate::{
+    model::{decoder::SAMPLES_PER_FRAME, precision::DitPrecision},
+    solver::Method,
+};
 
 #[test]
 fn piano_supplies_a_fixed_plan_and_exactly_ten_seconds() {
@@ -57,6 +60,30 @@ fn omitted_fields_match_discovery() {
     assert_eq!(defaults["keyscale"], request.keyscale);
     assert_eq!(defaults["timesignature"], request.timesignature);
     assert_eq!(defaults["duration_seconds"], request.frames / 25);
+    let options = &describe()["operations"]["generate_audio"]["options"];
+    assert_eq!(
+        options["dit_precision"]["default"],
+        serde_json::json!(request.dit_precision)
+    );
+    assert_eq!(options["low_vram"]["default"], request.low_vram);
+}
+
+#[test]
+fn dit_precision_and_low_vram_are_independent() {
+    let chosen = |options: &str| {
+        let json = format!(r#"{{"caption":"Piano",{options}}}"#);
+        let request = TextRequest::parse(json.as_bytes()).unwrap();
+        (request.dit_precision, request.low_vram)
+    };
+    assert_eq!(
+        chosen(r#""dit_precision":"4-bit""#),
+        (DitPrecision::Bits4, false)
+    );
+    assert_eq!(chosen(r#""low_vram":true"#), (DitPrecision::Bf16, true));
+    assert_eq!(
+        chosen(r#""low_vram":true,"dit_precision":"8-bit""#),
+        (DitPrecision::Bits8, true)
+    );
 }
 
 #[test]

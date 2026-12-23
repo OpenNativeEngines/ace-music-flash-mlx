@@ -1,4 +1,5 @@
 mod checks;
+mod generation;
 mod requests;
 
 use serde_json::{json, Value};
@@ -158,13 +159,27 @@ fn describe_declares_only_the_text_draft_without_a_local_probe() {
     assert_eq!(audio["samplers"], json!(["midpoint", "euler", "ab3"]));
     assert!(audio["modes"].get("replay").is_none());
     assert_eq!(audio["output"]["encoding"], "s24le");
-    assert_eq!(audio["options"], json!({}));
+    assert_eq!(
+        audio["options"],
+        json!({
+            "dit_precision": {
+                "name": "DiT precision", "status": "draft",
+                "values": ["BF16", "8-bit", "4-bit"], "default": "BF16"
+            },
+            "low_vram": {
+                "name": "Low VRAM", "status": "draft",
+                "values": [false, true], "default": false
+            }
+        })
+    );
     let precision = &description["model"]["precision"];
     assert_eq!(precision["language_model"]["lm-mlx-4bit"], "4-bit");
     assert_eq!(precision["language_model"]["lm-mlx-8bit"], "8-bit");
     for component in ["drafter", "text_encoders"] {
         assert_eq!(precision[component]["same_as"], "language_model");
     }
-    assert_eq!(precision["dit"]["name"], "DiT precision");
-    assert_eq!(precision["dit"]["fixed"], "BF16");
+    assert_eq!(
+        precision["dit"],
+        json!({"stored": "BF16", "option": "dit_precision"})
+    );
 }

@@ -43,14 +43,23 @@ bash ci/test-cpu.sh
 ```
 
 The [test script](ci/test-cpu.sh) runs the library and CLI tests without
-model weights or GPU execution. It skips 13 Metal tests by exact name.
+model weights or GPU execution. It skips 14 Metal tests by exact name.
 `cargo test --locked` still runs them. The six ignored reference tests
-require local weights and recorded fixtures.
+require local weights and recorded fixtures. With a local checkpoint, run one
+short generation per setting. It needs Metal and about two minutes.
+
+```sh
+FLASH_MODELS=/absolute/path/to/checkpoint cargo test --release --locked --test cli -- --ignored
+```
+
+[tests/precision.py](tests/precision.py) compares DiT precision and Low VRAM
+in the desktop service with two full songs.
 
 ## Desktop integration
 
 The [original import](https://github.com/rabbitfiremediacreation/music-generator-desktop/tree/5f88f6a774b4764ae4ab322d1f7af85cd4aaab70/engines/flash-mlx)
-exposes `music_generator_engine_main_v1`. Its `--self-test` prints `flash-mlx/1`.
+and the [last desktop sync](https://github.com/rabbitfiremediacreation/music-generator-desktop/tree/fa190caaedbe7aad77683075a8a307ba161e75de/engines/flash-mlx)
+expose `music_generator_engine_main_v1`. The engine's `--self-test` prints `flash-mlx/1`.
 The sandboxed app owns its bookmark access and must supply its bridge when
 building the plug-in. Only the dynamic library links this object.
 
