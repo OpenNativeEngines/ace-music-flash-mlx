@@ -91,14 +91,13 @@ fn generate_audio(options: &Options) -> Result<Value> {
     let output = output::Output::prepare(output)?;
     let model = Checkpoint::verify(model)?;
     let inputs = Inputs::encode(&model, &request)?;
-    let stream = device::probe(options.get("--device").unwrap_or(DEVICE))?;
-    let samples = mlx_rs::with_stream(&stream, || generate::generate(&model, &request, inputs))
-        .map_err(|error| {
-            Code::InferenceFailed.error(
-                "",
-                format!("{error:#}"),
-                "Check the model and available device resources.",
-            )
-        })?;
+    device::probe(options.get("--device").unwrap_or(DEVICE))?;
+    let samples = generate::generate(&model, &request, inputs).map_err(|error| {
+        Code::InferenceFailed.error(
+            "",
+            format!("{error:#}"),
+            "Check the model and available device resources.",
+        )
+    })?;
     output.write(&samples, request.frames)
 }
