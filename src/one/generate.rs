@@ -6,6 +6,7 @@ use crate::{
         dit::{Condition, Sampler},
         drafter::Drafter,
         language::LanguageModel,
+        precision::DitPrecision,
     },
     render::{Renderer, Sink, Take},
     rounds::{Call, Scope, Speculator, Stage},
@@ -83,7 +84,11 @@ pub(super) fn generate(
         redo: crate::default_redo(),
     };
     let mut output = Samples(Vec::new());
-    Renderer::open(model.root)?.whole(&take, &mut Timeline::default(), &mut output)?;
+    Renderer::open(model.root, DitPrecision::default())?.whole(
+        &take,
+        &mut Timeline::default(),
+        &mut output,
+    )?;
     Ok(output.0)
 }
 

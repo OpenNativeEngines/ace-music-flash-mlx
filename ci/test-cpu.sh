@@ -12,6 +12,7 @@ metal_tests=(
   model::lora::tests::only_a_quantized_weight_gets_the_factor_at_the_precision_of_the_adapter
   model::lora::tests::incomplete_and_damaged_adapters_are_refused
   model::lora::tests::the_identity_covers_weights_configuration_and_strength
+  model::weights::tests::a_layer_stays_as_published_unless_bits_are_asked_for
   sampling::tests::truncation_keeps_exactly_top_k_and_breaks_ties_by_id
   sampling::tests::the_nucleus_includes_the_token_that_crosses_top_p
   sampling::tests::the_largest_values_of_a_long_row_come_from_its_groups
@@ -49,5 +50,5 @@ run_tests() {
     }'
 }
 
-run_tests 65 --lib -- --exact "${skip[@]}" --test-threads=2
+run_tests 72 --lib -- --exact "${skip[@]}" --test-threads=2
 run_tests 14 --test cli -- --test-threads=2
