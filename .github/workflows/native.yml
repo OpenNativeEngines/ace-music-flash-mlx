@@ -1,0 +1,74 @@
+name: Native checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS ARM64 / Rust / MLX
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      CARGO_BUILD_JOBS: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Compile and link a Metal kernel without running it
+        run: |
+          rustc -vV | grep -Fx 'host: aarch64-apple-darwin'
+          xcodebuild -version
+          check_metal() {
+            echo 'kernel void probe() {}' |
+              xcrun --no-cache --sdk macosx metal -x metal -c - -o "$RUNNER_TEMP/probe.air" &&
+              xcrun --no-cache --sdk macosx metallib "$RUNNER_TEMP/probe.air" -o "$RUNNER_TEMP/probe.metallib" &&
+              test -s "$RUNNER_TEMP/probe.metallib"
+          }
+          if ! check_metal; then
+            xcodebuild -downloadComponent MetalToolchain
+            check_metal
+          fi
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Build the CLI and libraries
+        run: |
+          cargo build --locked --lib --bin flash-mlx
+          test -s target/debug/libflash_mlx.dylib
+          test -s target/debug/libflash_mlx.rlib
+          test -s target/metal/mlx.metallib
+
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run model-free tests without Metal execution
+        run: bash ci/test-cpu.sh
+
+      - name: Check the desktop protocol and static ONE request
+        run: |
+          protocol=$(target/debug/flash-mlx --self-test)
+          test "$protocol" = flash-mlx/1
+          target/debug/flash-mlx check --request examples/piano.json |
+            jq -se '. == [{"available": null, "device": null, "model_verified": false, "request_check": "static"}]'

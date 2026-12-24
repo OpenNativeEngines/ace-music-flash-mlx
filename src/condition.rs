@@ -98,6 +98,10 @@ pub struct Texts {
 
 impl Texts {
     pub fn new(plan: &Plan, caption: &str, lyrics: &str) -> Self {
+        Self::with_language(plan, caption, lyrics, &language(plan, lyrics))
+    }
+
+    pub fn with_language(plan: &Plan, caption: &str, lyrics: &str, language: &str) -> Self {
         let text = |value: &Option<String>| value.clone().unwrap_or_else(|| "N/A".into());
         let metre = text(&plan.timesignature).replace("time signature", "");
         Self {
@@ -110,7 +114,7 @@ impl Texts {
                 text(&plan.keyscale),
                 plan.duration.ceil(),
             ),
-            lyrics: format!("# Languages\n{}\n\n# Lyric\n{lyrics}<|endoftext|>\n", language(plan, lyrics)),
+            lyrics: format!("# Languages\n{language}\n\n# Lyric\n{lyrics}<|endoftext|>\n"),
         }
     }
 }

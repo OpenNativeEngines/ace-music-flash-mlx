@@ -251,6 +251,10 @@ fn user_prompt(caption: &str, lyrics: &str) -> String {
         false => lyrics.lines().map(str::trim).collect::<Vec<_>>().join("\n"),
     };
     let caption = caption.trim_start_matches('\u{feff}').trim();
+    user_message(caption, &lyrics)
+}
+
+pub fn user_message(caption: &str, lyrics: &str) -> String {
     format!("# Caption\n{caption}\n\n# Lyric\n{lyrics}\n")
 }
 
@@ -262,6 +266,10 @@ pub fn fits_prompt(caption: &str, lyrics: &str) -> bool {
 pub fn chat_prompt(caption: &str, lyrics: &str, score: bool) -> String {
     let user = user_prompt(caption, lyrics);
     let user: String = user.chars().take(PROMPT_LIMIT).collect();
+    chat(&user, score)
+}
+
+pub fn chat(user: &str, score: bool) -> String {
     format!(
         "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n\
          <|im_start|>user\n{user}\n\n# Reference\nnone\nuse_abc: {score}<|im_end|>\n\

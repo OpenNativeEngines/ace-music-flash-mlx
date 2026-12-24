@@ -18,6 +18,10 @@ impl Text {
         let tokenizer = Tokenizer::from_file(&path)
             .map_err(anyhow::Error::msg)
             .with_context(|| format!("Could not read {}", path.display()))?;
+        Self::from_tokenizer(tokenizer)
+    }
+
+    pub fn from_tokenizer(tokenizer: Tokenizer) -> Result<Self> {
         let id = |token: &str| {
             tokenizer
                 .token_to_id(token)

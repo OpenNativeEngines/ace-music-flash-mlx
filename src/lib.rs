@@ -7,6 +7,7 @@ mod condition;
 mod events;
 mod guard;
 mod model;
+mod one;
 mod plan;
 mod plugin;
 #[cfg(test)]
@@ -26,7 +27,10 @@ mod yaml;
 use anyhow::{bail, ensure, Context, Result};
 use condition::Texts;
 use events::{Progress, Step};
-use model::dit::{Condition, Sampler};
+use model::{
+    dit::{Condition, Sampler},
+    precision::DitPrecision,
+};
 use plan::Plan;
 use render::{Renderer, Sink, Take};
 use serde::{Deserialize, Serialize};
@@ -143,8 +147,9 @@ impl Stopwatch {
 struct Arguments {
     /// Folder of the official model files.
     models: PathBuf,
-    /// Precision of the language model and the text encoders: 4 or 8.
+    /// Precision of the language model, drafter and text encoders: 4 or 8.
     bits: i32,
+    dit_precision: DitPrecision,
     request: PathBuf,
     out: PathBuf,
     report: PathBuf,
@@ -154,6 +159,7 @@ impl Arguments {
     fn parse(mut values: impl Iterator<Item = String>) -> Result<Self> {
         let (mut models, mut bits, mut request, mut out, mut report) =
             (None, None, None, None, None);
+        let mut dit_precision = DitPrecision::default();
         while let Some(name) = values.next() {
             let value = values
                 .next()
@@ -161,6 +167,7 @@ impl Arguments {
             match name.as_str() {
                 "--models" => models = Some(value),
                 "--bits" => bits = Some(value.parse().context("--bits needs a number")?),
+                "--dit-precision" => dit_precision = value.parse()?,
                 "--request" => request = Some(value),
                 "--out" => out = Some(value),
                 "--report" => report = Some(value),
@@ -170,6 +177,7 @@ impl Arguments {
         Ok(Self {
             models: models.context("--models is missing")?.into(),
             bits: bits.context("--bits is missing")?,
+            dit_precision,
             request: request.context("--request is missing")?.into(),
             out: out.context("--out is missing")?.into(),
             report: report.context("--report is missing")?.into(),
@@ -225,6 +233,7 @@ impl Listener for Console {
 fn run(arguments: &Arguments) -> Result<()> {
     let request: Request = serde_json::from_slice(&std::fs::read(&arguments.request)?)?;
     let request = request.prepared()?;
+    mlx_rs::memory::set_cache_limit(CACHE_LIMIT)?;
     let song = &request.song;
     let composer = Composer::open(
         &arguments.language_model(),
@@ -262,7 +271,7 @@ fn run(arguments: &Arguments) -> Result<()> {
         redo: request.redo,
     };
     console.watch.lap("text_encoders");
-    let renderer = Renderer::open(&arguments.models)?;
+    let renderer = Renderer::open(&arguments.models, arguments.dit_precision)?;
     console.watch.lap("load_renderer");
     match request.streaming {
         true => renderer.windows(&take, &mut Timeline::default(), true, &mut console)?,
@@ -310,6 +319,9 @@ pub fn cli(values: impl Iterator<Item = String>) -> i32 {
         println!("{PROTOCOL}");
         return 0;
     }
+    if let Some(operation) = values.next_if(|s| !s.starts_with('-') && s != "serve") {
+        return one::cli(&operation, values);
+    }
     match command(values) {
         Ok(()) => 0,
         Err(error) => {
@@ -321,9 +333,12 @@ pub fn cli(values: impl Iterator<Item = String>) -> i32 {
 
 /// Serve songs, or write the one song of the command line.
 fn command(mut values: Peekable<impl Iterator<Item = String>>) -> Result<()> {
-    mlx_rs::memory::set_cache_limit(CACHE_LIMIT)?;
     match values.next_if(|value| value == "serve") {
-        Some(_) => serve::run(&serve::Arguments::parse(values)?),
+        Some(_) => {
+            let arguments = serve::Arguments::parse(values)?;
+            mlx_rs::memory::set_cache_limit(CACHE_LIMIT)?;
+            serve::run(&arguments)
+        }
         None => run(&Arguments::parse(values)?),
     }
 }
@@ -370,12 +385,19 @@ mod tests {
     }
 
     #[test]
-    fn every_option_is_required_and_known() {
+    fn every_option_but_the_dit_precision_is_required_and_known() {
         let line = "--models m --bits 8 --request r --out o --report p";
         assert_eq!(
             parse(line).unwrap().language_model(),
             Path::new("m/lm-mlx-8bit")
         );
+        let chosen = |line: &str| parse(line).map(|arguments| arguments.dit_precision);
+        assert_eq!(chosen(line).unwrap(), DitPrecision::Bf16);
+        assert_eq!(
+            chosen(&format!("{line} --dit-precision 4-bit")).unwrap(),
+            DitPrecision::Bits4
+        );
+        assert!(chosen(&format!("{line} --dit-precision FP32")).is_err());
         for invalid in [
             "--models m",
             "--models",

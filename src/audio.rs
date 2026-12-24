@@ -9,7 +9,7 @@ use std::{
 };
 
 pub const RATE: usize = 48_000;
-const CHANNELS: usize = 2;
+pub const CHANNELS: usize = 2;
 const TARGET_LUFS: f64 = -16.0;
 const ABSOLUTE_GATE_LUFS: f64 = -70.0;
 const LOUDNESS_OFFSET: f64 = -0.691;
@@ -186,6 +186,11 @@ fn header(frames: usize) -> Result<[u8; 44]> {
 
 /// Write interleaved stereo at the loudness of the official listening export.
 pub fn write_wav(audio: &[f32], path: &Path) -> Result<()> {
+    export(audio, || File::create(path))
+}
+
+/// Open the destination only after validating and mastering the samples.
+pub fn export(audio: &[f32], open: impl FnOnce() -> std::io::Result<File>) -> Result<()> {
     ensure!(
         audio.iter().all(|x| x.abs() <= LARGEST_SAMPLE),
         "The audio decoder returned damaged samples"
@@ -196,7 +201,7 @@ pub fn write_wav(audio: &[f32], path: &Path) -> Result<()> {
         let right = master(audio, 1, gain);
         (left.join().expect("mastering does not panic"), right)
     });
-    let mut file = BufWriter::new(File::create(path)?);
+    let mut file = BufWriter::new(open()?);
     file.write_all(&header(left.len())?)?;
     for sample in left
         .iter()
