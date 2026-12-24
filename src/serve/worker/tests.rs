@@ -64,3 +64,19 @@ fn low_vram_renders_written_music_without_the_language_model() {
     assert_eq!(worker.readiness.name(), "cold");
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn an_interrupted_song_does_not_load_the_models_that_render() {
+    let folder = folder("worker-interrupted");
+    let store = Store::open(folder.clone()).unwrap();
+    let request = serde_json::from_value(json!({"caption": "Warm jazz", "seed": 7})).unwrap();
+    let session = store.create(request, Setup::default()).unwrap();
+    let worker = worker(true, None);
+    let mut models = Models::default();
+    assert!(worker.renderer(&mut models, &session).is_err());
+    for wish in [Wish::Pause, Wish::Stop] {
+        session.ask(wish).unwrap();
+        assert!(worker.renderer(&mut models, &session).unwrap().is_none());
+    }
+    std::fs::remove_dir_all(folder).unwrap();
+}

@@ -247,6 +247,21 @@ impl Worker {
         }
     }
 
+    /// The models that render. None when the user interrupts the song before they are loaded.
+    fn renderer<'a>(
+        &self,
+        models: &'a mut Models,
+        session: &Session,
+    ) -> Result<Option<&'a Renderer>> {
+        if models.renderer.is_none() {
+            if session.wish() != Wish::Run {
+                return Ok(None);
+            }
+            models.renderer = Some(self.open_renderer()?);
+        }
+        Ok(models.renderer.as_ref())
+    }
+
     /// Compute a song from where it stands until it is complete or the user interrupts it.
     fn song(&self, models: &mut Models, session: &Session) -> Result<()> {
         if session.wish() != Wish::Run {
@@ -273,9 +288,8 @@ impl Worker {
             models.release();
         }
         let condition = Condition::encode(&self.models.join("dit"), caption, lyrics, self.bits)?;
-        let renderer = match &mut models.renderer {
-            Some(renderer) => renderer,
-            missing => missing.insert(self.open_renderer()?),
+        let Some(renderer) = self.renderer(models, session)? else {
+            return session.settle();
         };
         let take = Take {
             music: &state.music,
