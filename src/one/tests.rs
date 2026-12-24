@@ -1,11 +1,12 @@
 use super::{
-    checkpoint::Checkpoint, describe::describe, error::Code, inputs::Inputs, output::Output,
-    request::TextRequest,
+    checkpoint::Checkpoint, describe::describe, device, error::Code, inputs::Inputs,
+    output::Output, request::TextRequest,
 };
 use crate::{
     model::{decoder::SAMPLES_PER_FRAME, precision::DitPrecision},
     solver::Method,
 };
+use mlx_rs::{Device, Stream};
 
 #[test]
 fn piano_supplies_a_fixed_plan_and_exactly_ten_seconds() {
@@ -194,4 +195,12 @@ fn incomplete_or_non_finite_samples_leave_no_file() {
         Code::OutputFailed
     ));
     assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+}
+
+/// MLX reads weight files on the stream of an enclosing scope, or else on its CPU stream.
+#[test]
+fn generation_reads_weights_outside_the_scope_of_the_device_probe() {
+    let probe = Stream::new_with_device(&Device::cpu());
+    let reads = device::after_probe(&probe, Stream::thread_local_or_cpu).unwrap();
+    assert!(reads != probe && reads == Stream::cpu());
 }

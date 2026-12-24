@@ -104,7 +104,7 @@ impl<'a> Fields<'a> {
     pub fn finish(self) -> Result<()> {
         if let Some(field) = self.0.keys().next() {
             return Err(Code::InvalidRequest.error(
-                field,
+                field.as_str(),
                 "Unknown request field.",
                 "Use only the text fields listed by describe.",
             ));

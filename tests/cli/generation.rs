@@ -21,9 +21,12 @@ fn wav(options: Value) -> Vec<u8> {
 #[test]
 #[ignore = "needs the model files and Metal"]
 fn only_dit_precision_changes_the_audio() {
-    let published = wav(json!({}));
-    assert!(published == wav(json!({"dit_precision": "BF16", "low_vram": true})));
-    let eight = wav(json!({"dit_precision": "8-bit"}));
-    let four = wav(json!({"dit_precision": "4-bit"}));
+    let [published, eight, four] = ["BF16", "8-bit", "4-bit"].map(|precision| {
+        let [off, on] = [false, true]
+            .map(|low_vram| wav(json!({"dit_precision": precision, "low_vram": low_vram})));
+        assert!(off == on, "Low VRAM changed {precision}");
+        off
+    });
+    assert!(published == wav(json!({})));
     assert!(published != eight && published != four && eight != four);
 }

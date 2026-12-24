@@ -30,10 +30,16 @@ impl Code {
         }
     }
 
-    pub fn error(self, field: &str, message: impl Into<String>, hint: &'static str) -> Failure {
+    /// `field` names the input key or flag, which may be empty. None marks a general failure.
+    pub fn error<'a>(
+        self,
+        field: impl Into<Option<&'a str>>,
+        message: impl Into<String>,
+        hint: &'static str,
+    ) -> Failure {
         Failure {
             code: self,
-            field: (!field.is_empty()).then(|| field.to_owned()),
+            field: field.into().map(str::to_owned),
             message: message.into(),
             hint,
         }

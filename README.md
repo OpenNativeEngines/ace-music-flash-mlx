@@ -46,7 +46,7 @@ The [test script](ci/test-cpu.sh) runs the library and CLI tests without
 model weights or GPU execution. It skips 14 Metal tests by exact name.
 `cargo test --locked` still runs them. The six ignored reference tests
 require local weights and recorded fixtures. With a local checkpoint, run one
-short generation per setting. It needs Metal and about two minutes.
+short generation per setting. It needs Metal and about three minutes.
 
 ```sh
 FLASH_MODELS=/absolute/path/to/checkpoint cargo test --release --locked --test cli -- --ignored

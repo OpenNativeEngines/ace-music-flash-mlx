@@ -11,7 +11,7 @@ impl Options {
         while let Some(key) = args.next() {
             if options.0.contains_key(&key) {
                 return Err(Code::InvalidRequest.error(
-                    &key,
+                    key.as_str(),
                     "Repeated option.",
                     "Supply each option only once.",
                 ));
@@ -24,7 +24,7 @@ impl Options {
                 "--output" if generate => value(&key, &mut args)?,
                 _ => {
                     return Err(Code::InvalidRequest.error(
-                        &key,
+                        key.as_str(),
                         format!("Unexpected argument for {operation}."),
                         "Remove the unexpected argument.",
                     ))

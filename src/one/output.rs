@@ -53,7 +53,7 @@ impl<'a> Output<'a> {
         let sample_frames = frames * SAMPLES_PER_FRAME;
         if samples.len() != sample_frames * audio::CHANNELS {
             return Err(Code::InferenceFailed.error(
-                "",
+                None,
                 "The decoder returned an unexpected sample count.",
                 "Check the model and device diagnostics.",
             ));

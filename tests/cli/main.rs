@@ -80,6 +80,7 @@ fn options_belong_to_one_command_and_need_one_value() {
         (&["check", "--model", "a", "--model", "b"], "--model"),
         (&["check", "--output", "file.wav"], "--output"),
         (&["check", "--bits", "4"], "--bits"),
+        (&["check", ""], ""),
         (&["generate_audio", "--draft", "--draft"], "--draft"),
         (&["generate_audio", "--draft"], "--model"),
         (&["generate_audio", "--draft", "--model", "m"], "--request"),

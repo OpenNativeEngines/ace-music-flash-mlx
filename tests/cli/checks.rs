@@ -33,6 +33,12 @@ fn failures_follow_the_order_of_the_shared_draft() {
             "unsupported_option",
             "language_model_quantization",
         ),
+        (
+            r#"{"caption":"Piano","language_model_quantization":"4-bit","low_vram":1}"#,
+            "invalid_request",
+            "low_vram",
+        ),
+        (r#"{"caption":"Piano","":true}"#, "invalid_request", ""),
     ] {
         let file = request(data);
         let path = file.path().to_str().unwrap();

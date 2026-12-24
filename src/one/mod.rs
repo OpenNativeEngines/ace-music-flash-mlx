@@ -48,7 +48,7 @@ fn run(operation: &str, args: impl Iterator<Item = String>) -> Result<Value> {
         "check" => check(&options()?),
         "generate_audio" => generate_audio(&options()?),
         _ => Err(Code::UnsupportedOperation.error(
-            "",
+            None,
             format!("Unknown operation {operation}."),
             "Use describe, check or generate_audio.",
         )),
@@ -76,7 +76,7 @@ fn check(options: &Options) -> Result<Value> {
         }
     };
     let device = device.unwrap_or(DEVICE);
-    device::probe(device)?;
+    device::run(device, || ())?;
     Ok(json!({
         "available": true, "device": device, "model_verified": model.is_some(), "request_check": scope
     }))
@@ -91,10 +91,11 @@ fn generate_audio(options: &Options) -> Result<Value> {
     let output = output::Output::prepare(output)?;
     let model = Checkpoint::verify(model)?;
     let inputs = Inputs::encode(&model, &request)?;
-    device::probe(options.get("--device").unwrap_or(DEVICE))?;
-    let samples = generate::generate(&model, &request, inputs).map_err(|error| {
+    let device = options.get("--device").unwrap_or(DEVICE);
+    let samples = device::run(device, || generate::generate(&model, &request, inputs))?;
+    let samples = samples.map_err(|error| {
         Code::InferenceFailed.error(
-            "",
+            None,
             format!("{error:#}"),
             "Check the model and available device resources.",
         )
