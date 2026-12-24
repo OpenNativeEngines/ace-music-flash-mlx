@@ -7,7 +7,7 @@ plug-in ABI remain available.
 
 ## Build from a checkout
 
-Use an Apple Silicon Mac with macOS 14 or newer, native stable Rust and Cargo,
+Use an Apple Silicon Mac with macOS 14 or newer, native Rust 1.100.1 and Cargo,
 Git, CMake 3.25+, `patch` and Xcode with the macOS SDK and Metal toolchain.
 If the Metal tools are missing, run `xcodebuild -downloadComponent MetalToolchain`.
 Run from the repository root so Cargo reads [.cargo/config.toml](.cargo/config.toml).
@@ -33,7 +33,9 @@ Keep the generated `target/metal/mlx.metallib` available for Metal.
 
 [CI](.github/workflows/native.yml) builds on macOS ARM64, compiles Metal
 kernels, checks the desktop protocol and validates the piano request above.
-Run the same Rust checks locally with stable Rust, rustfmt and Clippy.
+CI uses rustup to select Rust, rustfmt and Clippy from
+[rust-toolchain.toml](rust-toolchain.toml). Run the same checks locally with
+rustup or install the matching toolchain manually.
 
 ```sh
 cargo fmt --check
