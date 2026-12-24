@@ -52,9 +52,6 @@ short generation per setting. It needs Metal and about three minutes.
 FLASH_MODELS=/absolute/path/to/checkpoint cargo test --release --locked --test cli -- --ignored
 ```
 
-[tests/precision.py](tests/precision.py) compares DiT precision and Low VRAM
-in the desktop service with two full songs.
-
 ## Desktop integration
 
 The [original import](https://github.com/rabbitfiremediacreation/music-generator-desktop/tree/5f88f6a774b4764ae4ab322d1f7af85cd4aaab70/engines/flash-mlx)
