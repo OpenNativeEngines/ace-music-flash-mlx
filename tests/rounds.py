@@ -3,6 +3,11 @@
 Run with the interpreter of an installed ACE Music 0.3.2 runtime:
     python -I tests/rounds.py MODEL_FOLDER BITS REQUEST.json OUTPUT.json
 
+To reproduce the first music token regression, use the 8-bit model and song seed 1
+(the music call uses seed 2). Seed 42 alone misses the regression.
+    python -I tests/rounds.py "$FLASH_MODELS" 8 tests/first-token.json target/rounds.json
+    MACOSX_DEPLOYMENT_TARGET=26.2 FLASH_ROUNDS=target/rounds.json cargo test --locked --lib drafter_rounds_match -- --ignored --nocapture
+
 REQUEST.json holds the options of one song as the service takes them. The stage
 driver runs in this process, without a service or a session folder. The output lists every sampling
 call: stage, seed, limit, prefix ids, the ids the stage had before, and the ids after the call.
